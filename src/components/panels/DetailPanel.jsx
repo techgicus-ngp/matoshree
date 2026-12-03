@@ -1,11 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ref as storageRef, getDownloadURL } from 'firebase/storage';
+import { storage } from '../../firebase/config'; // adjust: wherever you export getStorage(app)
 import { SQFT } from '../../lib/units';
 import { STATUS } from '../../theme/status';
 
 /* Public plot card (मराठी). A clean specification sheet:
    Plot No. and Booking status in the header, then Area, Facing, Front road
-   width, and a price calculator (Area x Plot Rate). Everything the person
-   reads is in Marathi. */
+   width, a price calculator (Area x Plot Rate), and the 7/12 extract
+   (only when a file exists for the plot in Firebase Storage).
+   Everything the person reads is in Marathi. */
 const INK = '#2A1620';
 const PLUM = '#5A2A3A';
 const PLUM_DEEP = '#43202C';
@@ -47,6 +50,10 @@ const T = {
   lakh: 'लाख',
   crore: 'कोटी',
   metre: 'मी',
+  landRecords: 'जमीन अभिलेख',
+  view712: '७/१२ पहा',
+  download: 'डाउनलोड',
+  preparing: 'तयार होत आहे…',
 };
 
 /* Booking status, by the status key the map already uses. An unknown key
@@ -112,6 +119,27 @@ const WIDE_ROAD_PLOTS = new Set(['1', '55', '56', '57A', '57B']);
 const plotKey = (name) => String(name ?? '').trim().toUpperCase().replace(/^0+(?=\d)/, '');
 const frontRoadOf = (name) => dg(`${WIDE_ROAD_PLOTS.has(plotKey(name)) ? 18 : 9} ${T.metre}`);
 
+/* ── 7/12 FILES IN FIREBASE STORAGE ────────────────────────────────────
+   Files live in the folder "plot 7-12" and are named "plot <number>.pdf"
+   (for example "plot 12.pdf"). The plot opened in the panel is matched to
+   the file with the same number. No file for that plot = no 7/12 section.
+   Plot "01" also tries "plot 1.pdf"; 57A also tries 57a. */
+const DOC_FOLDER = 'plot 7-12';
+const docPaths = (name) => {
+  const raw = String(name ?? '').trim();
+  const noZero = raw.replace(/^0+(?=\d)/, '');
+  const keys = [...new Set([noZero, noZero.toUpperCase(), noZero.toLowerCase(), raw])].filter(Boolean);
+return keys.map((k) => `${DOC_FOLDER}/plot ${k}.pdf`);
+};
+async function find712(name) {
+  for (const p of docPaths(name)) {
+    try {
+      return await getDownloadURL(storageRef(storage, p));
+    } catch { /* not found under this name, try the next */ }
+  }
+  return ''; // no file for this plot
+}
+
 function Ico({ d, size = 16, children }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -163,6 +191,7 @@ export default function DetailPanel({ plot, status, onClose, onReserve, sevenTwe
   const [side, setSide] = useState('right');
   const [unit, setUnit] = useState('sqft');
   const [rate, setRate] = useState('');
+  const [fsUrl, setFsUrl] = useState(''); // 7/12 link found in Firebase Storage
   const boxRef = useRef(null);
   const reserveRef = useRef(onReserve);
 
@@ -182,6 +211,18 @@ export default function DetailPanel({ plot, status, onClose, onReserve, sevenTwe
   useEffect(() => {
     setRate(recordedRate === '' ? '' : String(recordedRate).replace(/[^\d.]/g, ''));
     setUnit('sqft');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plot && plot.name]);
+
+  /* Look up this plot's 7/12 in Firebase Storage whenever the plot changes.
+     The old link is cleared first so a previous plot's file never shows. */
+  useEffect(() => {
+    let cancelled = false;
+    setFsUrl('');
+    if (plot && plot.name) {
+      find712(plot.name).then((u) => { if (!cancelled) setFsUrl(u); });
+    }
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plot && plot.name]);
 
@@ -235,10 +276,9 @@ export default function DetailPanel({ plot, status, onClose, onReserve, sevenTwe
   /* Front road: 18 m for plots 01, 55, 56, 57A, 57B, otherwise 9 m. */
   const road = frontRoadOf(plot.name);
 
-  /* 7/12 extract: passed in, else whatever link the plot record carries. */
-  const docUrl = String(
-    sevenTwelveUrl || doc.sevenTwelveUrl || doc.sevenTwelve || doc.satbara || doc.doc712 || doc.extract712 || '',
-  ).trim();
+  /* 7/12 extract: the Firebase Storage file for this plot number, else a
+     link passed in as a prop. Empty = the 7/12 section is not shown. */
+  const docUrl = String(fsUrl || sevenTwelveUrl || '').trim();
 
   const downloadDoc = async () => {
     if (!docUrl || dl) return;
@@ -396,7 +436,6 @@ export default function DetailPanel({ plot, status, onClose, onReserve, sevenTwe
         .pp-doc--ghost { background: #fff; color: ${PLUM}; }
         .pp-doc--ghost:hover { background: ${SURFACE}; color: ${PLUM_DEEP}; border-color: ${PLUM_DEEP}; }
         .pp-doc[disabled], .pp-doc[aria-disabled="true"] { opacity: .45; cursor: not-allowed; pointer-events: none; }
-        .pp-docs-note { margin-top: 8px; font-size: 13px; color: ${MUTED}; }
 
         @media (min-width: ${DOCK_BP + 1}px) {
           .pp[data-collapsed="1"] { max-height: none; }
@@ -564,29 +603,24 @@ export default function DetailPanel({ plot, status, onClose, onReserve, sevenTwe
             </div>
           </div>
 
-          {/* ७/१२ उतारा: पहा आणि डाउनलोड (kept switched off, as in your file).
-              If you turn it on, the Marathi words are:
-              "७/१२ पहा", "डाउनलोड", "तयार होत आहे…",
-              "या प्लॉटसाठी ७/१२ उतारा अपलोड केलेला नाही." */}
-          {/* <div className="pp-sec">
-            <div className="pp-k">जमीन अभिलेख</div>
-            <div className="pp-docs-acts">
-              {docUrl ? (
+          {/* ७/१२ उतारा: shown only when a file named "plot <number>.pdf"
+              exists in Firebase Storage folder "plot 7-12" for this plot.
+              No file = nothing is shown. */}
+          {docUrl && (
+            <div className="pp-sec">
+              <div className="pp-k">{T.landRecords}</div>
+              <div className="pp-docs-acts">
                 <a className="pp-doc" href={docUrl} target="_blank" rel="noopener noreferrer">
                   <DocIcon />
-                  ७/१२ पहा
+                  {T.view712}
                 </a>
-              ) : (
-                <span className="pp-doc" aria-disabled="true"><DocIcon />७/१२ पहा</span>
-              )}
-              <button type="button" className="pp-doc pp-doc--ghost" onClick={downloadDoc}
-                disabled={!docUrl || dl}>
-                <DownIcon />
-                {dl ? 'तयार होत आहे…' : 'डाउनलोड'}
-              </button>
+                <button type="button" className="pp-doc pp-doc--ghost" onClick={downloadDoc} disabled={dl}>
+                  <DownIcon />
+                  {dl ? T.preparing : T.download}
+                </button>
+              </div>
             </div>
-            {!docUrl && <div className="pp-docs-note">या प्लॉटसाठी ७/१२ उतारा अपलोड केलेला नाही.</div>}
-          </div> */}
+          )}
         </div>
       </div>
     </>
