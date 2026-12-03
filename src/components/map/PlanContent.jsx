@@ -244,8 +244,8 @@ const numOf = (f) => {
   return m ? parseInt(m[0], 10) : 999;
 };
 
-const ROAD_FONT_BOOST = 0;
-
+const ROAD_FONT_BOOST = 0.4;   // was 0 → roads a little bigger (try 0.2 – 0.8)
+const SPACE_FONT_SCALE = 0.7;
 /* One reading of a plot's status, shared by the shape and its number:
    they have to agree, or a plot ends up with dark ink on a red fill.
    `status` is undefined for the first frames, so it is guarded. */
@@ -359,10 +359,10 @@ const FeatureLabels = React.memo(function FeatureLabels({ features }) {
     const label = (f.title || f.name || '').trim();
     if (!label) return null;
 
-    const isRoad = f.kind === 'road';
-    const baseSize = Math.min(Math.max(f.ir * (isRoad ? 0.55 : 0.9), 1.2), isRoad ? 2.8 : 3.8);
-    const size = isRoad ? baseSize + ROAD_FONT_BOOST : baseSize;
-    if (size < 1.2) return null;
+  const isRoad = f.kind === 'road';
+const baseSize = Math.min(Math.max(f.ir * (isRoad ? 0.55 : 0.9), 1.2), isRoad ? 2.8 : 3.8);
+const size = isRoad ? baseSize + ROAD_FONT_BOOST : baseSize * SPACE_FONT_SCALE;
+if (size < 0.9) return null; 
 
     const ink = KIND[f.kind].ink;
     const [x, y] = f.lp;

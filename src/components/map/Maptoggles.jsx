@@ -116,7 +116,7 @@ export default function MapToggles({
       <div
         style={{
           position: 'absolute',
-          right: 20,
+          right: 60,
           bottom: 20,
           zIndex: 6,
           display: 'flex',

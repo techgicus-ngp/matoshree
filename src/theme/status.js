@@ -72,7 +72,7 @@ import { PLOT_TONES } from './tokens';
 export const STATUS = {
   available: {
     key: 'available', doc: 'Available', label: 'Available', legacy: [],
-    tones: PLOT_TONES, fill: '#F2EDE1', dot: '#D2A68D', ink: '#1A1208',
+    tones: PLOT_TONES, fill: '#85eb99', dot: '#4b764f', ink: '#0f2915',
   },
   // token: {
   //   key: 'token', doc: 'Token', label: 'Token', legacy: ['booked'],
@@ -89,6 +89,10 @@ export const STATUS = {
   booked: {
     key: 'booked', doc: 'Booked', label: 'Booked', legacy: [],
     fill: '#9c2121', dot: '#9c2121', ink: '#FFFFFF',
+  },
+  sold: {
+    key: 'sold', doc: 'Sold', label: 'Sold', legacy: [],
+    fill: '#431613', dot: '#381310', ink: '#FFFFFF',
   },
 };
 

@@ -18,8 +18,9 @@ import { clamp } from '../../lib/units';
 import { quadMatrix } from '../../lib/matrix';
 import { pathWithHoles } from '../../lib/geometry';
 import { EMPTY_FILTERS } from '../../lib/filters';
+
 import {
-  ACCENT, CANVAS, HAIR, LIFT_H, MAX_TILT, MONO,
+  ACCENT, CANVAS, HAIR, LIFT_H, MAX_TILT, MONO, SANS,
   SEL_STROKE, SELECTED_FILL, WALL_EDGE, WALL_FILL,
 } from '../../theme/tokens';
 
@@ -3151,7 +3152,7 @@ export default function PlanMap({
             cursor: 'pointer',
           }}
         >
-          Filters{filterHits ? ` · ${filterHits.size}` : ''}
+               फिल्टर{filterHits ? ` · ${String(filterHits.size).replace(/\d/g, (d) => '०१२३४५६७८९'[d])}` : ''}
         </button>
       )}
 
@@ -3196,7 +3197,49 @@ export default function PlanMap({
           {dbg}
         </div>
       )}
+        {/* Disclaimer ticker: plain text running slowly, forever, on every
+          device. "Disclaimer:" is part of the running line, not a
+          separate tag. Sits just above Google's logo and terms strip,
+          which must stay uncovered. pointer-events none, so it never
+          blocks a tap, drag or pick.
 
+          The track holds the text twice over and slides by exactly half
+          of itself, so the loop has no jump. */}
+      <style>{`
+        @keyframes dis-run { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+        .dis-track { display: flex; width: max-content; animation: dis-run 70s linear infinite; will-change: transform; }
+        .dis-group { display: flex; flex: none; }
+        .dis-item { flex: none; padding-right: 64px; white-space: nowrap; }
+                .dis-item b { font-weight: 700; letter-spacing: 0; }
+        @media (prefers-reduced-motion: reduce) { .dis-track { animation-duration: 120s; } }
+      `}</style>
+      <div
+        role="note"
+        lang="mr"
+        aria-label="अस्वीकरण"
+        style={{
+          position: 'absolute', zIndex: 4, left: 0, right: 0,
+          bottom: safeArea('bottom', 22),
+          height: 26, display: 'flex', alignItems: 'center',
+          background: 'rgba(0,0,0,0.6)',
+          pointerEvents: 'none', overflow: 'hidden',
+           font: `500 13px/1.2 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', system-ui, sans-serif`,
+          color: 'rgba(231,225,213,0.95)',
+        }}
+      >
+        <div className="dis-track">
+          {[0, 1].map((g) => (
+            <div className="dis-group" key={g} aria-hidden={g === 1 ? 'true' : undefined}>
+              {[0, 1, 2, 3].map((i) => (
+                <span className="dis-item" key={i}>
+                  <b>अस्वीकरण:</b> येथे दर्शविलेली सर्व माहिती केवळ संकल्पनात्मक
+                  स्वरूपाची आहे. प्लॉट विक्रीसंबंधी सर्व हक्क जमीन विकासकाकडे राखीव आहेत.
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
       {error && (
         <div style={{
           position: 'absolute', inset: 0, display: 'grid', placeItems: 'center',
